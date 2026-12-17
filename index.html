@@ -2,75 +2,211 @@
 <html lang="sv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Buss 541">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>541 från Växthusvägen</title>
 <style>
-  :root { color-scheme: light dark; }
-  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px 16px;
-         max-width: 480px; margin-inline: auto; }
-  h1 { font-size: 1.1rem; font-weight: 600; margin: 0 0 4px; }
-  .sub { opacity: .6; font-size: .9rem; margin-bottom: 20px; }
-  .dep { display: flex; justify-content: space-between; align-items: baseline;
-         padding: 14px 0; border-bottom: 1px solid rgba(127,127,127,.25); }
-  .dep:first-child .when { font-size: 2.4rem; font-weight: 700; }
-  .when { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
-  .clock { opacity: .7; font-variant-numeric: tabular-nums; }
-  .late { color: #e67e00; }
-  .msg { opacity: .7; padding: 20px 0; }
-  footer { margin-top: 16px; font-size: .8rem; opacity: .5; }
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #111; --muted: rgba(0,0,0,.55); --line: rgba(0,0,0,.1);
+    --card: #f4f4f6; --late: #d96b00; --ok: #1a8f4a; --bad: #d0302f; --accent: #c8102e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111; --fg: #f2f2f2; --muted: rgba(255,255,255,.55); --line: rgba(255,255,255,.12);
+            --card: #1d1d20; --late: #ff9f40; --ok: #4cd17f; --bad: #ff5a55; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font-family: -apple-system, system-ui, sans-serif;
+         padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+  main { max-width: 520px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .badge { background: var(--accent); color: #fff; font-weight: 700; border-radius: 8px;
+           padding: 6px 10px; font-size: 1.1rem; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  .sub { color: var(--muted); font-size: .9rem; }
+
+  .controls { display: flex; gap: 10px; margin-bottom: 14px; }
+  button { flex: 1; font: inherit; font-weight: 600; font-size: 1rem; border: 0; border-radius: 12px;
+           padding: 14px 10px; background: var(--card); color: var(--fg); cursor: pointer; }
+  button:active { opacity: .6; }
+  button.on { background: var(--accent); color: #fff; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+         margin-right: 6px; vertical-align: middle; }
+  button.on .dot { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .2; } }
+
+  .alert { background: rgba(217,107,0,.12); border-left: 4px solid var(--late); padding: 10px 12px;
+           border-radius: 8px; margin-bottom: 12px; font-size: .9rem; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em;
+       color: var(--muted); font-weight: 600; padding: 0 6px 6px; }
+  td { padding: 14px 6px; border-top: 1px solid var(--line); vertical-align: baseline; }
+  th:last-child, td:last-child { text-align: right; }
+  .min { font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+  tr.first .min { font-size: 2.1rem; }
+  .sched { color: var(--muted); }
+  .strike { text-decoration: line-through; }
+  .status { font-size: .9rem; font-weight: 600; white-space: nowrap; }
+  .s-ok { color: var(--ok); } .s-late { color: var(--late); } .s-bad { color: var(--bad); }
+  .s-muted { color: var(--muted); font-weight: 400; }
+  tr.cancelled .min, tr.cancelled .exp { text-decoration: line-through; color: var(--muted); }
+  td.note { padding-top: 0; border-top: 0; font-size: .85rem; color: var(--late); text-align: left !important; }
+
+  .msg { color: var(--muted); padding: 24px 0; text-align: center; }
+  footer { margin-top: 14px; font-size: .8rem; color: var(--muted); text-align: center; }
+  footer.err { color: var(--bad); }
 </style>
 </head>
 <body>
-<h1>Buss 541 · Växthusvägen</h1>
-<div class="sub">Mot Jakobsbergs station</div>
-<div id="list"><div class="msg">Hämtar…</div></div>
-<footer id="updated"></footer>
+<main>
+  <header>
+    <span class="badge">541</span>
+    <div>
+      <h1>Växthusvägen</h1>
+      <div class="sub">Mot Jakobsbergs station</div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <button id="refresh">↻ Uppdatera</button>
+    <button id="live"><span class="dot"></span>Realtid</button>
+  </div>
+
+  <div id="alerts"></div>
+  <div id="list"><div class="msg">Hämtar…</div></div>
+  <footer id="updated"></footer>
+</main>
 
 <script>
 // ---- Inställningar ----
-const SITE_ID = 3806;        // Växthusvägen
+const SITE_ID = 3806;          // Växthusvägen
 const LINE = "541";
-const DIRECTION = 2;         // 2 = mot Jakobsbergs station, 1 = mot Vällingby
-const REFRESH_SECONDS = 30;
+const DIRECTION = 2;           // 2 = mot Jakobsbergs station, 1 = mot Vällingby
+const NORMAL_SECONDS = 30;     // vanlig automatisk uppdatering
+const LIVE_SECONDS = 10;       // hämtning i realtidsläge (nedräkningen tickar varje sekund)
 const API = "https://transport.integration.sl.se/v1";
 
-function fmtClock(iso) {
-  return new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+let departures = [];
+let lastFetch = null;
+let live = false;
+let pollTimer = null;
+let loading = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const clock = d => d.toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+
+function status(d) {
+  if (d.state === "CANCELLED" || d.journey?.state === "CANCELLED")
+    return { cls: "s-bad", text: "Inställd" };
+  if (!d.expected || d.journey?.prediction_state === "UNRELIABLE" || d.state === "NOTEXPECTED")
+    return { cls: "s-muted", text: "Enl. tidtabell" };
+  const delay = Math.round((new Date(d.expected) - new Date(d.scheduled)) / 60000);
+  if (delay >= 2) return { cls: "s-late", text: `+${delay} min` };
+  if (delay <= -1) return { cls: "s-ok", text: `${delay} min` };
+  return { cls: "s-ok", text: "I tid" };
+}
+
+function countdown(d) {
+  const t = new Date(d.expected || d.scheduled);
+  const secs = Math.round((t - Date.now()) / 1000);
+  if (d.state === "ATSTOP" || secs <= 30) return "Nu";
+  if (!live) return Math.max(1, Math.round(secs / 60)) + " min";
+  const m = Math.floor(secs / 60), s = secs % 60;
+  return m >= 15 ? m + " min" : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function render() {
+  const list = $("list");
+  const upcoming = departures.filter(d => new Date(d.expected || d.scheduled) - Date.now() > -60000);
+  if (upcoming.length === 0) {
+    list.innerHTML = '<div class="msg">Inga avgångar de närmaste 90 minuterna.</div>';
+    return;
+  }
+  const rows = upcoming.slice(0, 6).map((d, i) => {
+    const st = status(d);
+    const sched = new Date(d.scheduled);
+    const exp = new Date(d.expected || d.scheduled);
+    const moved = clock(sched) !== clock(exp);
+    const cancelled = st.text === "Inställd";
+    const notes = (d.deviations || []).map(x => esc(x.message)).filter(Boolean);
+    return `<tr class="${i === 0 ? "first" : ""} ${cancelled ? "cancelled" : ""}">
+        <td class="min">${countdown(d)}</td>
+        <td class="exp">${clock(exp)}</td>
+        <td class="sched ${moved ? "strike" : ""}">${moved ? clock(sched) : ""}</td>
+        <td class="status ${st.cls}">${st.text}</td>
+      </tr>` + (notes.length ? `<tr><td class="note" colspan="4">⚠ ${notes.join("<br>⚠ ")}</td></tr>` : "");
+  }).join("");
+  list.innerHTML = `<table>
+      <thead><tr><th>Om</th><th>Avgår</th><th>Tidtabell</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+}
+
+function renderFooter(error) {
+  const f = $("updated");
+  f.className = error ? "err" : "";
+  if (error) { f.textContent = error; return; }
+  if (!lastFetch) return;
+  const ago = Math.round((Date.now() - lastFetch) / 1000);
+  f.textContent = `Uppdaterad ${lastFetch.toLocaleTimeString("sv-SE")}` + (live ? ` · ${ago} s sedan` : "");
 }
 
 async function load() {
-  const list = document.getElementById("list");
+  if (loading) return;
+  loading = true;
+  $("refresh").textContent = "Hämtar…";
   try {
     const url = `${API}/sites/${SITE_ID}/departures?line=${LINE}&direction=${DIRECTION}&forecast=90`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("API-fel " + res.status);
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("SL svarade med fel " + res.status);
     const data = await res.json();
-
-    const deps = (data.departures || []).filter(d =>
-      d.line && String(d.line.designation) === LINE && d.direction_code === DIRECTION
-    );
-
-    if (deps.length === 0) {
-      list.innerHTML = '<div class="msg">Inga avgångar de närmaste 90 minuterna.</div>';
-    } else {
-      list.innerHTML = deps.slice(0, 5).map(d => {
-        const late = d.scheduled && d.expected && d.expected > d.scheduled;
-        return `<div class="dep">
-          <span class="when">${d.display}</span>
-          <span class="clock ${late ? "late" : ""}">${fmtClock(d.expected || d.scheduled)}</span>
-        </div>`;
-      }).join("");
-    }
-    document.getElementById("updated").textContent =
-      "Uppdaterad " + new Date().toLocaleTimeString("sv-SE");
+    departures = (data.departures || []).filter(d =>
+      String(d.line?.designation) === LINE && d.direction_code === DIRECTION);
+    const stopMsgs = (data.stop_deviations || []).map(x => x.message).filter(Boolean);
+    $("alerts").innerHTML = stopMsgs.map(m => `<div class="alert">⚠ ${esc(m)}</div>`).join("");
+    lastFetch = new Date();
+    render();
+    renderFooter();
   } catch (e) {
-    list.innerHTML = `<div class="msg">${e.message}</div>`;
+    renderFooter("Kunde inte hämta: " + e.message);
+  } finally {
+    loading = false;
+    $("refresh").textContent = "↻ Uppdatera";
   }
 }
 
+function schedule() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(load, (live ? LIVE_SECONDS : NORMAL_SECONDS) * 1000);
+}
+
+$("refresh").addEventListener("click", () => { load(); schedule(); });
+$("live").addEventListener("click", () => {
+  live = !live;
+  $("live").classList.toggle("on", live);
+  render(); renderFooter();
+  load(); schedule();
+});
+
+// Nedräkningen räknas om lokalt varje sekund, utan att fråga SL.
+setInterval(() => { if (live && departures.length) { render(); renderFooter(); } }, 1000);
+
+// Pausa när appen ligger i bakgrunden, hämta direkt när den öppnas igen.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearInterval(pollTimer);
+  else { load(); schedule(); }
+});
+
 load();
-setInterval(load, REFRESH_SECONDS * 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+schedule();
 </script>
 </body>
 </html>
