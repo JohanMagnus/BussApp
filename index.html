@@ -36,11 +36,6 @@
   button { flex: 1; font: inherit; font-weight: 600; font-size: 1rem; border: 0; border-radius: 12px;
            padding: 14px 10px; background: var(--card); color: var(--fg); cursor: pointer; }
   button:active { opacity: .6; }
-  button.on { background: var(--accent); color: #fff; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor;
-         margin-right: 6px; vertical-align: middle; }
-  button.on .dot { animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity: .2; } }
 
   .alert { background: rgba(217,107,0,.12); border-left: 4px solid var(--late); padding: 10px 12px;
            border-radius: 8px; margin-bottom: 12px; font-size: .9rem; }
@@ -77,7 +72,6 @@
 
   <div class="controls">
     <button id="refresh">↻ Uppdatera</button>
-    <button id="live"><span class="dot"></span>Realtid</button>
   </div>
 
   <div id="alerts"></div>
@@ -90,13 +84,11 @@
 const SITE_ID = 3806;          // Växthusvägen
 const LINE = "541";
 const DIRECTION = 2;           // 2 = mot Jakobsbergs station, 1 = mot Vällingby
-const NORMAL_SECONDS = 30;     // vanlig automatisk uppdatering
-const LIVE_SECONDS = 10;       // hämtning i realtidsläge (nedräkningen tickar varje sekund)
+const REFRESH_SECONDS = 30;    // automatisk uppdatering
 const API = "https://transport.integration.sl.se/v1";
 
 let departures = [];
 let lastFetch = null;
-let live = false;
 let pollTimer = null;
 let loading = false;
 
@@ -119,9 +111,7 @@ function countdown(d) {
   const t = new Date(d.expected || d.scheduled);
   const secs = Math.round((t - Date.now()) / 1000);
   if (d.state === "ATSTOP" || secs <= 30) return "Nu";
-  if (!live) return Math.max(1, Math.round(secs / 60)) + " min";
-  const m = Math.floor(secs / 60), s = secs % 60;
-  return m >= 15 ? m + " min" : `${m}:${String(s).padStart(2, "0")}`;
+  return Math.max(1, Math.round(secs / 60)) + " min";
 }
 
 function render() {
@@ -155,8 +145,7 @@ function renderFooter(error) {
   f.className = error ? "err" : "";
   if (error) { f.textContent = error; return; }
   if (!lastFetch) return;
-  const ago = Math.round((Date.now() - lastFetch) / 1000);
-  f.textContent = `Uppdaterad ${lastFetch.toLocaleTimeString("sv-SE")}` + (live ? ` · ${ago} s sedan` : "");
+  f.textContent = `Uppdaterad ${lastFetch.toLocaleTimeString("sv-SE")}`;
 }
 
 async function load() {
@@ -185,19 +174,10 @@ async function load() {
 
 function schedule() {
   clearInterval(pollTimer);
-  pollTimer = setInterval(load, (live ? LIVE_SECONDS : NORMAL_SECONDS) * 1000);
+  pollTimer = setInterval(load, REFRESH_SECONDS * 1000);
 }
 
 $("refresh").addEventListener("click", () => { load(); schedule(); });
-$("live").addEventListener("click", () => {
-  live = !live;
-  $("live").classList.toggle("on", live);
-  render(); renderFooter();
-  load(); schedule();
-});
-
-// Nedräkningen räknas om lokalt varje sekund, utan att fråga SL.
-setInterval(() => { if (live && departures.length) { render(); renderFooter(); } }, 1000);
 
 // Pausa när appen ligger i bakgrunden, hämta direkt när den öppnas igen.
 document.addEventListener("visibilitychange", () => {
