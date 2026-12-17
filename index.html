@@ -57,6 +57,7 @@
 
   .msg { color: var(--muted); padding: 24px 0; text-align: center; }
   footer { margin-top: 14px; font-size: .8rem; color: var(--muted); text-align: center; }
+  .autonote { margin-top: 4px; font-size: .7rem; color: var(--muted); text-align: center; opacity: .8; }
   footer.err { color: var(--bad); }
 </style>
 </head>
@@ -77,6 +78,7 @@
   <div id="alerts"></div>
   <div id="list"><div class="msg">Hämtar…</div></div>
   <footer id="updated"></footer>
+  <div class="autonote" id="autonote"></div>
 </main>
 
 <script>
@@ -184,6 +186,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) clearInterval(pollTimer);
   else { load(); schedule(); }
 });
+
+$("autonote").textContent = `Sidan uppdateras automatiskt var ${REFRESH_SECONDS}:e sekund`;
 
 load();
 schedule();
