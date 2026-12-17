@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>541 från Växthusvägen</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px 16px;
+         max-width: 480px; margin-inline: auto; }
+  h1 { font-size: 1.1rem; font-weight: 600; margin: 0 0 4px; }
+  .sub { opacity: .6; font-size: .9rem; margin-bottom: 20px; }
+  .dep { display: flex; justify-content: space-between; align-items: baseline;
+         padding: 14px 0; border-bottom: 1px solid rgba(127,127,127,.25); }
+  .dep:first-child .when { font-size: 2.4rem; font-weight: 700; }
+  .when { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  .clock { opacity: .7; font-variant-numeric: tabular-nums; }
+  .late { color: #e67e00; }
+  .msg { opacity: .7; padding: 20px 0; }
+  footer { margin-top: 16px; font-size: .8rem; opacity: .5; }
+</style>
+</head>
+<body>
+<h1>Buss 541 · Växthusvägen</h1>
+<div class="sub">Mot Jakobsbergs station</div>
+<div id="list"><div class="msg">Hämtar…</div></div>
+<footer id="updated"></footer>
+
+<script>
+// ---- Inställningar ----
+const SITE_ID = 3806;        // Växthusvägen
+const LINE = "541";
+const DIRECTION = 2;         // 2 = mot Jakobsbergs station, 1 = mot Vällingby
+const REFRESH_SECONDS = 30;
+const API = "https://transport.integration.sl.se/v1";
+
+function fmtClock(iso) {
+  return new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+}
+
+async function load() {
+  const list = document.getElementById("list");
+  try {
+    const url = `${API}/sites/${SITE_ID}/departures?line=${LINE}&direction=${DIRECTION}&forecast=90`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("API-fel " + res.status);
+    const data = await res.json();
+
+    const deps = (data.departures || []).filter(d =>
+      d.line && String(d.line.designation) === LINE && d.direction_code === DIRECTION
+    );
+
+    if (deps.length === 0) {
+      list.innerHTML = '<div class="msg">Inga avgångar de närmaste 90 minuterna.</div>';
+    } else {
+      list.innerHTML = deps.slice(0, 5).map(d => {
+        const late = d.scheduled && d.expected && d.expected > d.scheduled;
+        return `<div class="dep">
+          <span class="when">${d.display}</span>
+          <span class="clock ${late ? "late" : ""}">${fmtClock(d.expected || d.scheduled)}</span>
+        </div>`;
+      }).join("");
+    }
+    document.getElementById("updated").textContent =
+      "Uppdaterad " + new Date().toLocaleTimeString("sv-SE");
+  } catch (e) {
+    list.innerHTML = `<div class="msg">${e.message}</div>`;
+  }
+}
+
+load();
+setInterval(load, REFRESH_SECONDS * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
